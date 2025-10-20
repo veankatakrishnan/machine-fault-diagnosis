@@ -1,0 +1,33 @@
+Zhu et al. (2021) proposed a feature-fusion-based bearing fault diagnosis method combining time-domain, frequency-domain, and wavelet-domain features such as RMS, kurtosis, and spectral entropy to improve classification accuracy. Their work demonstrated that multi-domain feature extraction from segmented vibration signals enhances fault detection performance on the CWRU dataset, supporting the hybrid feature approach adopted in this study [1].
+
+Reference:
+[1] H. Zhu, Z. He, J. Wei, J. Wang, and H. Zhou, “Bearing Fault Feature Extraction and Fault Diagnosis Method Based on Feature Fusion,” Sensors, vol. 21, no. 7, p. 2524, 2021.
+
+
+Sharma et al. (2021) developed an ANN-based ball bearing fault diagnosis framework that utilized time and frequency-domain statistical features—including RMS, kurtosis, skewness, and crest factor—extracted from preprocessed vibration signals. The study emphasized proper signal segmentation and normalization to ensure the extracted features captured localized fault behavior. Their results confirmed that multi-domain feature extraction combined with ANN classifiers significantly enhances the accuracy of bearing fault detection, aligning closely with the preprocessing and feature extraction approach followed in this work [2].
+
+Reference:
+[2] A. Sharma, T. H. Priya, G. K. Patra, and V. P. S. Naidu, “Development of NN-Based Ball Bearing Fault Diagnosis Techniques,” IEEE Access, vol. 9, pp. 93312–93322, 2021.
+
+
+Bharatheedasan et al. (2021) introduced an intelligent fault diagnosis and Remaining Useful Life (RUL) prediction model for rolling bearings using a CNN–BiLSTM hybrid architecture. The study involved extensive preprocessing of vibration data, including segmentation and normalization, followed by automatic feature extraction from both time and frequency domains through convolutional layers. Their findings highlighted that combining temporal features captured by BiLSTM with domain-level features extracted via CNN significantly improved diagnostic accuracy and life prediction. This supports the effectiveness of extracting rich vibration features from preprocessed signals—an approach consistent with the feature extraction strategy employed in this project [3].
+
+Reference:
+[3] K. Bharatheedasan, T. Maity, L. A. Kumaraswamidhas, and M. Durairaj, “An Intelligent Fault Diagnosis and Predicting Remaining Useful Life of Rolling Bearings Based on Convolutional Neural Network with Bidirectional LSTM,” Sādhanā, vol. 46, no. 1, p. 242, 2021.
+
+
+Yoo et al. (2023) proposed a lightweight deep learning framework for bearing fault diagnosis using the CWRU dataset, focusing on reducing model complexity and data dimensionality without compromising accuracy. The vibration signals were preprocessed through downsampling and spectrogram construction, effectively capturing both time and frequency information in a compact form. Their study demonstrated that efficient feature extraction from preprocessed vibration data can maintain high diagnostic performance while minimizing computational cost—supporting the importance of optimized preprocessing and dimensionality reduction approaches similar to those adopted in this work [4].
+
+Reference:
+[4] Y. Yoo, H. Jo, and S.-W. Ban, “Lite and Efficient Deep Learning Model for Bearing Fault Diagnosis Using the CWRU Dataset,” Sensors, vol. 23, no. 6, p. 3128, 2023.
+
+Raj et al. (2023) presented an enhanced bearing fault detection approach using machine learning models trained on raw accelerometer data from the CWRU dataset. The study emphasized detailed signal preprocessing, including segmentation, normalization, and noise filtering, followed by extraction of meaningful time- and frequency-domain features such as RMS, kurtosis, and crest factor. Their results showed that proper preprocessing and feature engineering significantly improve model performance, reinforcing the importance of a robust data processing and feature extraction pipeline similar to the one implemented in this study [5].
+
+Reference:
+[5] K. K. Raj, S. Kumar, R. R. Kumar, and M. Andriollo, “Enhanced Fault Detection in Bearings Using Machine Learning and Raw Accelerometer Data: A Case Study Using the Case Western Reserve University Dataset,” Machines, vol. 11, no. 1, p. 60, 2023.
+
+
+Sonmez et al. (2022) proposed a hybrid deep learning model combining Convolutional Neural Networks (CNNs) for efficient engine fault diagnosis. The approach involved systematic signal preprocessing steps such as noise filtering and normalization, followed by automatic feature extraction through convolutional layers to capture both temporal and spectral fault characteristics. Their findings highlighted that robust preprocessing and domain-relevant feature extraction are critical for accurate fault identification, aligning with the preprocessing and feature extraction strategy employed in this work [6].
+
+Reference:
+[6] E. Sonmez, S. Kacar, and S. Uzun, “A New Deep Learning Model Combining CNN for Engine Fault Diagnosis,” Neural Computing and Applications, vol. 34, pp. 14601–14613, 2022.

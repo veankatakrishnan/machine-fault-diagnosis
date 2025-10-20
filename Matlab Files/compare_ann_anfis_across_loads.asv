@@ -1,0 +1,203 @@
+%% compare_ann_anfis_across_loads.m
+% Compare ANN vs ANFIS across loads 0-3: metrics, plots, McNemar test.
+clear; close all; clc;
+
+%% ---- CONFIG: set your file names/paths here ----
+baseFolder = "E:\Machine Fault Diagnosis\CWRU Dataset"; % adjust
+% CSVs with selected 8 features and 'fault' column for each load
+csvFiles = { fullfile(baseFolder,"0_load_48kHz_selected_features_matlab.csv"), ...
+             fullfile(baseFolder,"1_load_48kHz_selected_features_matlab.csv"), ...
+             fullfile(baseFolder,"2_load_48kHz_selected_features_matlab.csv"), ...
+             fullfile(baseFolder,"3_load_48kHz_selected_features_matlab.csv") };
+
+% ANN model filenames per load (MAT-file with variable 'net')
+annFiles = { fullfile(baseFolder,"final_ann_load_0.mat"), ...
+             fullfile(baseFolder,"final_ann_load_1.mat"), ...
+             fullfile(baseFolder,"final_ann_load_2.mat"), ...
+             fullfile(baseFolder,"final_ann_load_3.mat") };
+
+% ANFIS model filenames per load (.fis)
+anfisFiles = { fullfile("E:\Machine Fault Diagnosis\Matlab Files\final_anfis_r0.40_0.fis"), ...
+               fullfile(baseFolder"final_anfis_r0.40_1.fis"), ...
+               fullfile(baseFolder,"final_anfis_r0.40_2.fis"), ...
+               fullfile(baseFolder,"final_anfis_r0.40_3.fis") };
+
+nLoads = numel(csvFiles);
+
+%% ---- Helper functions ----
+% compute per-class precision, recall, f1 from confusion matrix
+function [prec, rec, f1] = perclass_metrics(cm)
+    TP = diag(cm);
+    FP = sum(cm,1)' - TP;
+    FN = sum(cm,2) - TP;
+    prec = TP ./ (TP + FP + eps);
+    rec  = TP ./ (TP + FN + eps);
+    f1   = 2.*(prec.*rec)./(prec+rec+eps);
+end
+
+% McNemar test: take two binary comparisons per sample: correct/incorrect
+% For multi-class we compare whether ANN was correct and ANFIS was correct
+function [p, chi2, b, c] = mcnemar_test(y_true, y_ann_pred, y_anfis_pred)
+    ann_correct = (y_ann_pred == y_true);
+    anfis_correct = (y_anfis_pred == y_true);
+    % contingency:
+    % b = ann correct, anfis incorrect
+    % c = ann incorrect, anfis correct
+    b = sum(ann_correct & ~anfis_correct);
+    c = sum(~ann_correct & anfis_correct);
+    chi2 = (abs(b-c)-1)^2 / (b+c + eps); % continuity correction
+    p = 1 - chi2cdf(chi2,1);
+end
+
+%% ---- Main loop per load ----
+summary = table();
+all_results = cell(nLoads,1);
+
+for li = 1:nLoads
+    fprintf('\n==== Load %d ====\n', li-1);
+    % load CSV
+    T = readtable(csvFiles{li});
+    X = table2array(T(:,1:8));
+    Y_labels = T.fault;
+    [Y, labelNames] = grp2idx(Y_labels); % ensure numeric mapping
+    
+    % normalize same way as models used; if models saved scaling, use that.
+    Xs = normalize(X);
+    
+    % split using same holdout used during training? If you saved test split earlier, load it.
+    % Here: do a fresh 80/20 holdout (but to compare we should use same test used when model evaluated).
+    cv = cvpartition(Y,'HoldOut',0.2);
+    testIdx = test(cv);
+    X_test = Xs(testIdx,:);
+    Y_test = Y(testIdx);
+    
+    % --- ANN predictions ---
+    annFile = annFiles{li};
+    if exist(annFile,'file')
+        S = load(annFile);
+        if isfield(S,'net')
+            net = S.net;
+        else
+            % try variable names automatically
+            vars = fieldnames(S);
+            net = S.(vars{1});
+        end
+        y_ann_pred = vec2ind(net(X_test'))';
+    else
+        error('ANN file missing: %s', annFile);
+    end
+    
+    % --- ANFIS predictions ---
+    anfisFile = anfisFiles{li};
+    if exist(anfisFile,'file')
+        fis = readfis(anfisFile);
+        y_anfis_cont = evalfis(fis, X_test);
+        y_anfis_pred = round(y_anfis_cont);
+        % clamp to valid label range
+        y_anfis_pred = max(min(y_anfis_pred, max(Y)), min(Y));
+    else
+        error('ANFIS file missing: %s', anfisFile);
+    end
+    
+    % --- Metrics ---
+    overall_acc_ann = mean(y_ann_pred == Y_test) * 100;
+    overall_acc_anfis = mean(y_anfis_pred == Y_test) * 100;
+    
+    % confusion matrices (rows = true, cols = pred)
+    classes = sort(unique(Y)); % numeric class ids
+    nC = numel(classes);
+    cm_ann = confusionmat(Y_test, y_ann_pred, 'Order', classes);
+    cm_anfis = confusionmat(Y_test, y_anfis_pred, 'Order', classes);
+    
+    [prec_ann, rec_ann, f1_ann] = perclass_metrics(cm_ann);
+    [prec_anfis, rec_anfis, f1_anfis] = perclass_metrics(cm_anfis);
+    
+    macroF1_ann = mean(f1_ann);
+    macroF1_anfis = mean(f1_anfis);
+    macroP_ann = mean(prec_ann); macroP_anfis = mean(prec_anfis);
+    macroR_ann = mean(rec_ann);  macroR_anfis = mean(rec_anfis);
+    
+    % Cohen's kappa
+    function k = cohens_kappa(cm)
+        N = sum(cm(:));
+        po = sum(diag(cm))/N;
+        pi = sum(sum(cm,2).*sum(cm,1))/ (N^2);
+        k = (po - pi)/(1 - pi + eps);
+    end
+    k_ann = cohens_kappa(cm_ann);
+    k_anfis = cohens_kappa(cm_anfis);
+    
+    % McNemar
+    [p_m, chi2_m, b, c] = mcnemar_test(Y_test, y_ann_pred, y_anfis_pred);
+    
+    % Save results
+    summary = [summary; table(li-1, overall_acc_ann, overall_acc_anfis, ...
+        macroP_ann, macroP_anfis, macroR_ann, macroR_anfis, macroF1_ann, macroF1_anfis, k_ann, k_anfis, p_m, b, c, ...
+        'VariableNames', {'Load','Acc_ANN','Acc_ANFIS','MacroP_ANN','MacroP_ANFIS','MacroR_ANN','MacroR_ANFIS','MacroF1_ANN','MacroF1_ANFIS','Kappa_ANN','Kappa_ANFIS','McNemar_p','McNemar_b','McNemar_c'})];
+    
+    % store detailed results
+    all_results{li}.Y_test = Y_test;
+    all_results{li}.y_ann = y_ann_pred;
+    all_results{li}.y_anfis = y_anfis_pred;
+    all_results{li}.cm_ann = cm_ann;
+    all_results{li}.cm_anfis = cm_anfis;
+    all_results{li}.labelNames = labelNames;
+    all_results{li}.perclass_ann = table(prec_ann, rec_ann, f1_ann, 'RowNames', labelNames);
+    all_results{li}.perclass_anfis = table(prec_anfis, rec_anfis, f1_anfis, 'RowNames', labelNames);
+    
+    % print quick summary
+    fprintf('Load %d — ANN acc: %.2f%% | ANFIS acc: %.2f%% | McNemar p=%.4f (b=%d c=%d)\n', ...
+        li-1, overall_acc_ann, overall_acc_anfis, p_m, b, c);
+end
+
+%% ---- Print summary table ----
+disp('------ Summary per Load (rows = load 0..3) ------')
+disp(summary)
+
+%% ---- Plots: Bar chart of accuracies ----
+figure; hold on;
+acc_ann = summary.Acc_ANN;
+acc_anfis = summary.Acc_ANFIS;
+loads = summary.Load;
+bar([acc_ann acc_anfis]);
+xticks(1:nLoads); xticklabels(string(loads'));
+legend('ANN','ANFIS','Location','best');
+ylabel('Accuracy (%)'); title('ANN vs ANFIS Accuracies per Load');
+grid on;
+
+%% ---- Plot confusion matrices side-by-side for each load ----
+for li = 1:nLoads
+    figure('Name',sprintf('Load %d confusion matrices', li-1),'NumberTitle','off');
+    subplot(1,2,1);
+    confusionchart(all_results{li}.cm_ann, all_results{li}.labelNames, 'RowSummary','row-normalized');
+    title(sprintf('ANN - Load %d', li-1));
+    subplot(1,2,2);
+    confusionchart(all_results{li}.cm_anfis, all_results{li}.labelNames, 'RowSummary','row-normalized');
+    title(sprintf('ANFIS - Load %d', li-1));
+end
+
+%% ---- Optional: cross-load generalization matrix (if you have models trained per load) ----
+% This block demonstrates how you could build a 4x4 matrix A(i,j) = accuracy of model trained on load i tested on load j
+doCross = false;
+if doCross
+    crossAcc = zeros(nLoads);
+    for i=1:nLoads
+        % load model trained for load i (ANN)
+        S = load(annFiles{i}); net = S.net;
+        for j=1:nLoads
+            Tj = readtable(csvFiles{j});
+            Xj = normalize(table2array(Tj(:,1:8)));
+            Yj = grp2idx(Tj.fault);
+            % use entire load j as test
+            ypred = vec2ind(net(Xj'))';
+            crossAcc(i,j) = mean(ypred == Yj) * 100;
+        end
+    end
+    figure; imagesc(crossAcc); colorbar;
+    title('ANN cross-load accuracy (%)'); xlabel('Test load'); ylabel('Train load');
+    set(gca,'XTick',1:nLoads,'YTick',1:nLoads);
+end
+
+%% ---- Save summary to CSV ----
+writetable(summary, fullfile(baseFolder,'ann_vs_anfis_summary_per_load.csv'));
+disp('Saved summary table to ann_vs_anfis_summary_per_load.csv');
